@@ -5,6 +5,11 @@ format. This project adheres to [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Fixed
+
+- Return `{:error, :ip_address}` for an IP address with a trailing dot if
+  `allow_ip_address` is `false`.
+
 ## [0.2.0] - 2026-09-08
 
 ### Changed
