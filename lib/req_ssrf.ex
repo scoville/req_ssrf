@@ -385,17 +385,23 @@ defmodule ReqSSRF do
 
   defp resolve(host, opts) do
     charlist = to_charlist(host)
-    allow_ip_address = Keyword.fetch!(opts, :allow_ip_address)
 
-    case :inet.parse_address(charlist) do
-      {:ok, _address} when allow_ip_address == false ->
-        {:error, :ip_address}
+    if not Keyword.fetch!(opts, :allow_ip_address) and ip_address?(host) do
+      {:error, :ip_address}
+    else
+      case :inet.parse_address(charlist) do
+        {:ok, address} -> {:ok, [address]}
+        {:error, :einval} -> resolve_name(charlist, opts)
+      end
+    end
+  end
 
-      {:ok, address} ->
-        {:ok, [address]}
+  defp ip_address?(host) do
+    literal = host |> String.trim_trailing(".") |> to_charlist()
 
-      {:error, :einval} ->
-        resolve_name(charlist, opts)
+    case :inet.parse_address(literal) do
+      {:ok, _address} -> true
+      {:error, :einval} -> false
     end
   end
 

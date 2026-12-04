@@ -89,16 +89,41 @@ defmodule ReqSSRFTest do
       end
     end
 
-    test "refuses an address written with a trailing dot" do
-      assert ReqSSRF.check("http://8.8.8.8./", allow_ip_address: false) in [
-               {:error, :ip_address},
-               {:error, :unresolvable_host}
-             ]
+    test "treats trailing dot as address if allow_ip_address is false" do
+      opts = [allow_ip_address: false]
 
-      assert ReqSSRF.check("http://127.0.0.1./") in [
-               {:error, :reserved_address},
-               {:error, :unresolvable_host}
-             ]
+      for host <- [
+            "8.8.8.8.",
+            "8.8.8.8..",
+            "127.1.",
+            "0x7f.1.",
+            "2130706433.",
+            "8.8.8.8.:80"
+          ] do
+        assert ReqSSRF.check("http://#{host}/", opts) == {:error, :ip_address}
+      end
+    end
+
+    test "resolves name if allow_ip_address is false" do
+      resolver = fn
+        ~c"db.internal", :inet, _timeout -> {:ok, [{10, 0, 0, 5}]}
+        ~c"db.internal", :inet6, _timeout -> {:error, :nxdomain}
+      end
+
+      opts = [allow_ip_address: false, resolver: resolver]
+
+      assert ReqSSRF.check("http://db.internal/", opts) ==
+               {:error, :reserved_address}
+    end
+
+    test "resolves address with trailing dot as name by default" do
+      resolver = fn
+        ~c"8.8.8.8.", :inet, _timeout -> {:ok, [{10, 0, 0, 1}]}
+        ~c"8.8.8.8.", :inet6, _timeout -> {:error, :nxdomain}
+      end
+
+      assert ReqSSRF.check("http://8.8.8.8./", resolver: resolver) ==
+               {:error, :reserved_address}
     end
 
     test "refuses an address in a denied range" do
